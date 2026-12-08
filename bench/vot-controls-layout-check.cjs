@@ -26,7 +26,7 @@ const prefix = fs
   .replace('if (!/(^|\\.)youtube\\.com$/.test(location.hostname)) return;', '');
 const suffix = fs.readFileSync('cobalt-port/inject/suffix.js', 'utf8');
 const assets = {};
-for (const f of ['yandex-sign.png', 'menu-sliders.png'])
+for (const f of ['yandex-sign.png', 'translation-off.png', 'translation-on.png'])
   assets['./' + f] =
     'data:image/png;base64,' +
     fs.readFileSync(sourceRoot + f).toString('base64');
@@ -40,9 +40,9 @@ yt-focus-container,ytlr-player-actions-container{display:block}ytlr-button-rende
 ${css}</style><body>${row('inline')}<pre id="result"></pre><script>
 window.exports={};window.require=f=>({default:(${JSON.stringify(assets)})[f]});
 const before=document.querySelector('.pill').getBoundingClientRect().height;
-${prefix}\n${code}\nwindow.disposeControls=exports.installTranslationButton(()=>{});\n${suffix}
+${prefix}\n${code}\nwindow.disposeControls=exports.installTranslationButton(()=>{},{isOn:()=>false,toggle(){}});\n${suffix}
 const measure=()=>{const native=document.querySelector('[aria-label="Settings"] yt-icon').getBoundingClientRect();const buttons=[...document.querySelectorAll('.ytaf-vot-controls-button')];return {height:document.querySelector('.pill').getBoundingClientRect().height,glyphs:buttons.map(b=>{const r=b.firstElementChild.getBoundingClientRect();return {centreDelta:Math.abs(r.top+r.height/2-native.top-native.height/2),sizeDelta:Math.abs(r.width-native.width)};})};};
-setTimeout(()=>{const inline=measure();disposeControls();document.querySelector('.pill').className='pill flex';const flexBefore=document.querySelector('.pill').getBoundingClientRect().height;window.disposeControls=exports.installTranslationButton(()=>{});setTimeout(()=>{const flex=measure();document.querySelector('#result').textContent=JSON.stringify({before,inline,flexBefore,flex});disposeControls();},1100);},1100);
+setTimeout(()=>{const inline=measure();disposeControls();document.querySelector('.pill').className='pill flex';const flexBefore=document.querySelector('.pill').getBoundingClientRect().height;window.disposeControls=exports.installTranslationButton(()=>{},{isOn:()=>false,toggle(){}});setTimeout(()=>{const flex=measure();document.querySelector('#result').textContent=JSON.stringify({before,inline,flexBefore,flex});disposeControls();},1100);},1100);
 </script>`;
 try {
   const fixture = path.join(dir, 'fixture.html');

@@ -57,7 +57,7 @@ initVot();
 `;
 
 const VOT_CONFIG_ENTRIES = `  ${PATCH_MARKER}
-  ['enableVot', { default: true, desc: 'Enable Voice Over Translation' }],
+  ['enableVot', { default: false, desc: 'Translate new videos (switched off on every launch)' }],
   ['votFromLang', { default: 'auto', desc: 'VOT source language' }],
   ['votToLang', { default: 'ru', desc: 'VOT target language' }],
   ['votTranslationVolume', { default: 0.9, desc: 'VOT translation audio volume (0-1)' }],

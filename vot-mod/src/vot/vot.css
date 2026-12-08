@@ -87,11 +87,12 @@
 }
 
 .ytaf-vot-seg--close {
+  box-sizing: content-box;
   border-radius: 0 1.45vh 1.45vh 0;
   width: 5.6vh;
+  height: 5.6vh;
+  flex: 0 0 auto;
   padding: 0;
-  justify-content: center;
-  font-size: 3.4vh;
 }
 
 .ytaf-vot-seg + .ytaf-vot-seg {

@@ -6,7 +6,31 @@ The user confirmed the controls/audio flow on the TV, including the final redraw
 
 ## Controls and focus
 
-- Translation and VOT options are icon buttons beside the native player settings.
+- The translation menu (Yandex sign) and a translation on/off switch are icon
+  buttons beside the native player settings. The switch replaced the app-settings
+  button; app settings open from the last row of the translation menu. Translation
+  starts switched off on every launch.
+- The switch shows whether a translation runs or starts for this video, not the
+  stored "translate new videos" flag. Before, it stayed on after an error, a stop
+  from the panel or a media reload while nothing played. The panel's main
+  button is the same switch: starting turns new videos on, stopping turns them
+  off. When YouTube reloads the media of the same video ('emptied' without a new
+  video id), a switched-on translation resumes from the cached URL, at most three
+  times per video a minute.
+- While the Magic Remote cursor is over the translation panel, OK, arrows and the
+  wheel go to the panel, even if YouTube moves focus behind it. Hover is
+  hit-tested on every move/over event (Cobalt may not send mouseenter), only a
+  move to another item reselects, and hiding the cursor (mouseleave or a move
+  reported on the page itself) does not hand input back to YouTube.
+- The same holds for the two player buttons. OK under the cursor arrives as
+  Enter to the focused element, which YouTube keeps on play/pause, so pressing
+  a button used to pause the video as well. A hovered button now takes the focus,
+  and Enter goes to it even if YouTube takes the focus back. The click, keypress
+  and release of that press never reach YouTube, and an Enter plus a click from one
+  press activate once, in either order. Leaving the button returns the focus
+  to the native control under the cursor, or to the one YouTube had.
+- The close cross is the button's background image: an `<img>` (shimmed as a
+  background block) inside the flex button had no size in Cobalt.
   Translation toggles the upper panel; its close button hides the panel without
   stopping the voice track. Status updates do not reopen it.
 - Pointer selection, D-pad navigation and OK work in the upper menu. Leaving the
@@ -49,6 +73,16 @@ returned. A stale URL first retries normal server cache. Temporary translation
 failures have bounded retries, persistent cache bypass and correctly consume a
 successful retry response. Unknown length-delimited protobuf fields no longer
 corrupt the following fields. Cancellation during audio upload is propagated.
+
+### Binary fallback without a Cobalt rebuild
+
+When the Docker build is unavailable, `cobalt-port/patch-binary-volume-ease.py`
+applies the same payload to the 101.5.2 release binary (sha256 `06efd9b9…`):
+the new format string goes into the zero padding after `.eh_frame`, the R+X LOAD
+segment grows to cover it, and the one literal-pool word used before
+`StarfishMediaAPIs::setVolume` is repointed. Any other binary is refused. Result
+sha256 `28727e08…`; installed on the G5 on 2026-12-08, the app starts and runs.
+An audible check of the reduced original volume is pending from the owner.
 
 ## OLED theme and inline previews
 
@@ -226,7 +260,7 @@ red to blue. They were generated with imagegen from the existing launcher icon.
 The translation button uses the unchanged Yandex sign from the official
 [brand announcement](https://yandex.ru/company/news/31-03-2021)
 ([192px asset](https://yastatic.net/s3/home-static/_/f0/f0597b6727cc67dceebc4e3a87caf571.png)).
-The sliders icon source is included as `src/vot/menu-sliders.svg`.
+The switch icon sources are `src/vot/translation-off.svg` and `src/vot/translation-on.svg`.
 
 ## Reproduce the checks
 

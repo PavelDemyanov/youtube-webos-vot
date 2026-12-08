@@ -5,7 +5,7 @@ const dom = new JSDOM('<body class="WEB_PAGE_TYPE_WATCH"><ytlr-app></ytlr-app><y
 const w=dom.window;
 w.launchParams='{}';
 w.XMLHttpRequest=class {open(){}send(){}setRequestHeader(){}getResponseHeader(){return null;}addEventListener(){}};
-w.localStorage.setItem('ytaf-configuration',JSON.stringify({enableVot:false,enableSponsorBlock:false,enableReturnYouTubeDislike:false,enableLegacyEmojiFix:false,upgradeThumbnails:false}));
+w.localStorage.setItem('ytaf-configuration',JSON.stringify({enableVot:true,enableSponsorBlock:false,enableReturnYouTubeDislike:false,enableLegacyEmojiFix:false,upgradeThumbnails:false}));
 w.eval(fs.readFileSync('dist/webOSUserScripts/userScript.js','utf8'));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -21,10 +21,21 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   assert.notEqual(buttons[0].querySelector('img').src,buttons[1].querySelector('img').src);
   w.document.body.dispatchEvent(new w.MouseEvent('mousemove',{bubbles:true,clientX:600,clientY:350}));
   assert.equal(w.document.querySelector('#ytaf-pointer-btn'),null);
-  buttons[1].click();
-  assert.equal(w.document.querySelector('.ytaf-ui-container').style.display,'block');
-  await delay(550);w.ytaf_showOptionsPanel(false);
-  assert.equal(w.document.activeElement,gear);
+  // The second entry is the translation switch: off on launch, no app settings panel.
+  const switchImg=()=>buttons[1].querySelector('img').src;
+  const offSrc=switchImg();
+  assert.equal(buttons[1].getAttribute('aria-pressed'),'false');
+  buttons[1].dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail:1}));
+  assert.equal(buttons[1].getAttribute('aria-pressed'),'true');
+  assert.notEqual(switchImg(),offSrc);
+  const ui=w.document.querySelector('.ytaf-ui-container');
+  assert.ok(!ui||ui.style.display!=='block');
+  await delay(400);
+  buttons[1].dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail:1}));
+  await delay(50);
+  assert.equal(buttons[1].getAttribute('aria-pressed'),'false');
+  assert.equal(switchImg(),offSrc);
+  w.document.querySelector('[aria-label="Settings"]').focus();
   buttons[0].click();
   assert.equal(w.document.querySelector('.ytaf-vot-menu').style.display,'block');
   const key=code=>{
@@ -50,6 +61,6 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   const arrows=[];gear.addEventListener('keydown',e=>arrows.push(e.keyCode));
   key(38);key(40);assert.deepEqual(arrows,[38,40]);
   assert.equal(w.document.querySelector('#ytaf-pointer-btn'),null);
-  console.log('Compiled bundle: icon entries, toggle after pointer exit, close by pointer/remote OK, native focus and arrows PASS');
+  console.log('Compiled bundle: icon entries, translation switch, toggle after pointer exit, close by pointer/remote OK, native focus and arrows PASS');
  } finally {w.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

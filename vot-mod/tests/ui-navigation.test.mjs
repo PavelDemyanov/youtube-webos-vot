@@ -18,12 +18,17 @@ function boot({ pendingPlayer = false } = {}) {
   let authCalls = 0;
   let active = false, inProgress = false;
   const calls = { starts: [], stops: 0 };
+  const controls = {};
   let resolvePlayer;
   const manager = { currentVideoID: 'test' };
   const playerPromise = pendingPlayer ? new Promise(resolve => { resolvePlayer = resolve; }) : Promise.resolve(manager);
   const mocks = {
     './vot.css': {},
-    './controls-button': { installTranslationButton: () => () => {} },
+    './close.png': { default: 'data:close' },
+    './controls-button': {
+      TRANSLATION_STATE_EVENT: 'ytaf-vot-translation-state',
+      installTranslationButton: (open, toggle) => { controls.open = open; controls.toggle = toggle; return () => {}; }
+    },
     '../config': { configRead: (key) => config[key], configWrite: (key, value) => { config[key] = value; } },
     './translation': { isTranslationActive: () => active, isTranslationInProgress: () => inProgress,
       setManuallyStopped() {},
@@ -54,7 +59,7 @@ function boot({ pendingPlayer = false } = {}) {
     keyCode: code, bubbles: true, cancelable: true
   }));
   const key = code => { keydown(code); keyup(code); };
-  return { win, config, rows, selected, key, keydown, keyup, errors, calls, api: win.exports,
+  return { win, config, rows, selected, key, keydown, keyup, errors, calls, controls, api: win.exports,
     setActive: value => { active = value; statusCallback(value ? 'playing' : 'idle'); },
     resolvePlayer: () => resolvePlayer(manager),
     playing: () => statusCallback('playing'), authCalls: () => authCalls,
@@ -79,7 +84,7 @@ test('pointer-opened menu owns arrow keys and changes the selected setting once'
 
 test('pointer can select and activate each row, including QR login', () => {
   const b = boot();
-  b.playing();
+  b.setActive(true);
   b.win.document.querySelector('.ytaf-vot-seg--menu').click();
   b.rows()[3].dispatchEvent(new b.win.MouseEvent('mouseenter'));
   assert.equal(b.selected(), 3);
@@ -94,6 +99,7 @@ test('pointer can select and activate each row, including QR login', () => {
 
 test('remote-opened menu supports arrows, OK and Back without leaving the video', () => {
   const b = boot();
+  b.setActive(true);
   b.api.showVotPanel(true);
   b.key(40);
   assert.equal(b.selected(), 0);
@@ -133,6 +139,7 @@ test('translation status updates do not reopen a closed panel or steal menu focu
 
 test('moving the Magic Remote pointer into YouTube releases menu selection and OK', () => {
   const b = boot();
+  b.setActive(true);
   b.api.showVotPanel(true); b.key(40);
   b.rows()[6].dispatchEvent(new b.win.MouseEvent('mouseenter'));
   const player = b.win.document.getElementById('player');
@@ -228,5 +235,162 @@ test('navigation recovers OK ownership when the remote omitted the preceding rel
   b.key(39); b.key(37);
   b.key(13); await flush();
   assert.deepEqual(b.calls.starts, ['test']);
+  b.close();
+});
+
+test('the player switch turns translation on for this video and off again', async () => {
+  const b = boot();
+  b.config.enableVot = false;
+  let stateEvents = 0;
+  b.win.addEventListener('ytaf-vot-translation-state', () => stateEvents++);
+  assert.equal(b.controls.toggle.isOn(), false);
+  b.controls.toggle.toggle();
+  assert.equal(b.config.enableVot, true);
+  assert.equal(b.controls.toggle.isOn(), true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(b.calls.starts, ['test']);
+  b.controls.toggle.toggle();
+  assert.equal(b.config.enableVot, false);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(b.calls.stops, 1);
+  assert.equal(b.controls.toggle.isOn(), false);
+  assert.ok(stateEvents >= 2, 'the switch icon is told about each change');
+  assert.equal(b.win.document.querySelector('.ytaf-vot-root').style.display, 'none',
+    'the switch does not open the translation panel');
+  b.close();
+});
+
+test('the switch stops a translation started from the panel while new videos stay off', async () => {
+  const b = boot();
+  b.config.enableVot = false;
+  b.setActive(true);
+  assert.equal(b.controls.toggle.isOn(), true);
+  b.controls.toggle.toggle();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(b.calls.stops, 1);
+  assert.equal(b.config.enableVot, false);
+  assert.equal(b.controls.toggle.isOn(), false);
+  b.close();
+});
+
+test('the switch shows a stopped translation as off while new videos stay on; pressing it translates', async () => {
+  const b = boot(); // Switched on for new videos, nothing running for this one.
+  const row = () => b.rows().find((el) => el.textContent.startsWith('Перевод')).querySelector('.ytaf-vot-row-value');
+  assert.equal(b.controls.toggle.isOn(), false);
+  assert.equal(row().textContent, 'Выкл');
+  b.controls.toggle.toggle();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(b.calls.starts, ['test']);
+  assert.equal(b.config.enableVot, true);
+  assert.equal(b.controls.toggle.isOn(), true);
+  assert.equal(row().textContent, 'Вкл');
+  b.setActive(false); // The translation stopped by itself (error, media reload).
+  assert.equal(b.controls.toggle.isOn(), false);
+  assert.equal(row().textContent, 'Выкл');
+  b.close();
+});
+
+test('the bar button is the same switch: starting turns new videos on, stopping turns them off', async () => {
+  const b = boot();
+  b.config.enableVot = false;
+  const main = b.win.document.querySelector('.ytaf-vot-seg--main');
+  main.click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(b.calls.starts, ['test']);
+  assert.equal(b.config.enableVot, true);
+  assert.equal(b.controls.toggle.isOn(), true);
+  main.click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(b.calls.stops, 1);
+  assert.equal(b.config.enableVot, false);
+  assert.equal(b.controls.toggle.isOn(), false);
+  b.close();
+});
+
+test('the menu keeps the app settings reachable without the old player button', () => {
+  const b = boot();
+  let opened = 0;
+  b.win.ytaf_showOptionsPanel = (show) => { assert.equal(show, true); opened++; };
+  b.api.showVotPanel(true);
+  const last = b.rows().at(-1);
+  assert.equal(last.querySelector('.ytaf-vot-row-label').textContent, 'Настройки приложения');
+  last.click();
+  assert.equal(opened, 1);
+  assert.equal(b.win.document.querySelector('.ytaf-vot-root').style.display, 'none');
+  b.close();
+});
+
+test('the cursor over the menu owns OK and arrows, even when YouTube takes focus behind it', () => {
+  const b = boot();
+  const player = b.win.document.getElementById('player');
+  let leaked = 0;
+  player.addEventListener('keydown', () => leaked++);
+  b.api.showVotPanel(true); b.key(40);
+  // Cobalt reports plain moves; no mouseenter is needed to select the row.
+  const row = b.rows()[2].querySelector('.ytaf-vot-row-label');
+  row.dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  assert.equal(b.selected(), 2);
+  player.focus();
+  b.key(40);
+  assert.equal(b.selected(), 3);
+  assert.equal(leaked, 0);
+  assert.ok(b.rows()[3].contains(b.win.document.activeElement));
+  b.close();
+});
+
+test('hiding the cursor does not hand the menu to YouTube; a move onto YouTube does', () => {
+  const b = boot();
+  const player = b.win.document.getElementById('player');
+  b.api.showVotPanel(true); b.key(40);
+  b.rows()[1].dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  b.win.document.querySelector('.ytaf-vot-root').dispatchEvent(new b.win.MouseEvent('mouseleave'));
+  b.win.document.body.dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  b.key(40);
+  assert.equal(b.selected(), 2);
+  assert.equal(b.api.isVotUiFocused(), true);
+  player.dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  assert.equal(b.api.isVotUiFocused(), false);
+  let nativeKeys = 0;
+  player.addEventListener('keydown', () => nativeKeys++);
+  b.key(40);
+  assert.equal(nativeKeys, 1);
+  b.close();
+});
+
+test('a resting, jittering cursor does not pull the selection back', () => {
+  const b = boot();
+  b.api.showVotPanel(true); b.key(40);
+  const row = b.rows()[1];
+  row.dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  b.key(40); b.key(40);
+  assert.equal(b.selected(), 3);
+  row.querySelector('.ytaf-vot-row-value').dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  assert.equal(b.selected(), 3);
+  b.rows()[5].dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  assert.equal(b.selected(), 5);
+  b.close();
+});
+
+test('the wheel over the menu moves its selection and never reaches YouTube', async () => {
+  const b = boot();
+  let leaked = 0;
+  b.win.document.addEventListener('wheel', () => leaked++);
+  b.api.showVotPanel(true); b.key(40);
+  const row = b.rows()[0];
+  row.dispatchEvent(new b.win.MouseEvent('mousemove', { bubbles: true }));
+  const wheel = (deltaY) => {
+    const evt = new b.win.WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+    row.dispatchEvent(evt);
+    return evt;
+  };
+  assert.equal(wheel(100).defaultPrevented, true);
+  assert.equal(b.selected(), 1);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  wheel(100);
+  assert.equal(b.selected(), 2);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  wheel(-100);
+  assert.equal(b.selected(), 1);
+  assert.equal(leaked, 0);
   b.close();
 });

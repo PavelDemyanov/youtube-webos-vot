@@ -616,6 +616,10 @@ function attachVideoListeners() {
     void stopTranslation();
   };
 
+  const onEmptied = () => {
+    void resumeAfterMediaReload();
+  };
+
   const onSeeked = () => {
     if (!audioCtx || !videoElement || !currentAudioUrl || !abortController)
       return;
@@ -656,7 +660,7 @@ function attachVideoListeners() {
   el.addEventListener('play', onPlay);
   el.addEventListener('pause', onPause);
   el.addEventListener('ended', onStop);
-  el.addEventListener('emptied', onStop);
+  el.addEventListener('emptied', onEmptied);
   el.addEventListener('seeked', onSeeked);
   el.addEventListener('ratechange', onRateChange);
 
@@ -664,7 +668,7 @@ function attachVideoListeners() {
     el.removeEventListener('play', onPlay);
     el.removeEventListener('pause', onPause);
     el.removeEventListener('ended', onStop);
-    el.removeEventListener('emptied', onStop);
+    el.removeEventListener('emptied', onEmptied);
     el.removeEventListener('seeked', onSeeked);
     el.removeEventListener('ratechange', onRateChange);
     clearInterval(syncId);
@@ -1095,6 +1099,48 @@ function isSameLanguageVideo(manager: PlayerManager): boolean {
   if (fromLang !== 'auto' && fromLang === toLang) return true;
 
   return videoAudioLanguage(manager) === toLang;
+}
+
+// YouTube can reload the media of the same video (quality, audio track or ad
+// change). No newVideo event follows, so the translation would stay stopped
+// while it is switched on. A few resumes per video bound a reload loop.
+const MEDIA_RELOAD_RESUMES = 3;
+const MEDIA_RELOAD_WINDOW_MS = 60_000;
+let mediaReloads: { videoId: VideoID; count: number; since: number } | null =
+  null;
+
+async function resumeAfterMediaReload() {
+  const videoId = currentVideoId;
+  await stopTranslation();
+  if (!videoId || !configRead('enableVot') || videoId === manuallyStoppedVideoId)
+    return;
+  const now = Date.now();
+  if (
+    !mediaReloads ||
+    mediaReloads.videoId !== videoId ||
+    now - mediaReloads.since > MEDIA_RELOAD_WINDOW_MS
+  )
+    mediaReloads = { videoId, count: 0, since: now };
+  if (++mediaReloads.count > MEDIA_RELOAD_RESUMES) return;
+  const generation = translationGeneration;
+  try {
+    await waitForVideoMetadata(getVideoElement, new AbortController().signal);
+  } catch {
+    return;
+  }
+  // A start or stop meanwhile (another video, the switch) decides instead.
+  if (translationGeneration !== generation) return;
+  const manager = currentManager;
+  if (
+    !configRead('enableVot') ||
+    videoId === manuallyStoppedVideoId ||
+    !manager ||
+    manager.currentVideoID !== videoId ||
+    manager.playerMode !== PlayerMode.NORMAL ||
+    !document.body.classList.contains('WEB_PAGE_TYPE_WATCH')
+  )
+    return;
+  await startTranslation(videoId);
 }
 
 export function setManuallyStopped(videoId: VideoID | null) {

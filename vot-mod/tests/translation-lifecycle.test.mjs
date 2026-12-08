@@ -103,6 +103,8 @@ function player({ pendingMetadata = false } = {}) {
     }),
     start: id => sandbox.exports.startTranslation(id),
     stop: () => sandbox.exports.stopTranslation(),
+    // The handler of the video element's 'emptied' event.
+    mediaReload: () => sandbox.resumeAfterMediaReload(),
     tick: () => [...intervals.values()].forEach(callback => callback()),
     last: () => statuses.at(-1)
   };
@@ -277,4 +279,42 @@ test('manual stop during server-restart cleanup prevents the pending retry', asy
   assert.equal(b.active(), false);
   assert.equal(b.last().status, 'idle');
   await pending;
+});
+
+test('YouTube reloading the same video resumes the translation from the cached URL', async () => {
+  const b = player(); await b.init();
+  const ready = b.emitVideo('abcdefghijk'); await flush();
+  b.requests[0].finish(); await ready;
+  await b.mediaReload();
+  assert.equal(b.active(), true);
+  assert.equal(b.last().status, 'playing');
+  assert.equal(b.requests.length, 1, 'no new translation request');
+});
+
+test('a media reload after a manual stop or for another video does not resume', async () => {
+  const b = player(); await b.init();
+  const ready = b.emitVideo('abcdefghijk'); await flush();
+  b.requests[0].finish(); await ready;
+  b.markStopped('abcdefghijk');
+  await b.mediaReload();
+  assert.equal(b.active(), false);
+  b.markStopped(null);
+  await b.start('abcdefghijk');
+  b.manager.currentVideoID = 'lmnopqrstuv';
+  await b.mediaReload();
+  assert.equal(b.active(), false);
+  assert.equal(b.last().status, 'idle');
+});
+
+test('repeated media reloads of one video resume a bounded number of times', async () => {
+  const b = player(); await b.init();
+  const ready = b.emitVideo('abcdefghijk'); await flush();
+  b.requests[0].finish(); await ready;
+  for (let i = 0; i < 3; i++) {
+    await b.mediaReload();
+    assert.equal(b.active(), true, `resume ${i + 1}`);
+  }
+  await b.mediaReload();
+  assert.equal(b.active(), false);
+  assert.equal(b.last().status, 'idle');
 });

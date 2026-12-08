@@ -1,5 +1,6 @@
 import './vot.css';
-import { installTranslationButton } from './controls-button';
+import closeSign from './close.png';
+import { installTranslationButton, TRANSLATION_STATE_EVENT } from './controls-button';
 import { configRead, configWrite } from '../config';
 import {
   startTranslation,
@@ -76,16 +77,30 @@ let startPending = false;
 let enterPressed = false;
 let enterTarget: HTMLElement | null = null;
 let dispatchingEnterClick = false;
+let lastEnterOn: HTMLElement | null = null;
+let lastEnterAt = 0;
+// The element of the panel that the Magic Remote cursor was last over. While it
+// is set, OK, arrows and the wheel belong to the panel, not to YouTube behind it.
+let pointerOver: HTMLElement | null = null;
+let lastWheelAt = 0;
 
-// One remote OK press can produce repeated keydowns and a native click.
+const DUPLICATE_CLICK_MS = 400;
+const WHEEL_STEP_MS = 80;
+
+// One remote OK press can produce repeated keydowns and a native click; with the
+// cursor shown it can also arrive as OK on the hovered item and as a pointer click.
 // Keep the manually dispatched activation, but consume its duplicate events.
 function isDuplicateEnterClick(evt: MouseEvent, target: HTMLElement): boolean {
-  return !dispatchingEnterClick && evt.detail === 0 && enterTarget === target;
+  if (dispatchingEnterClick) return false;
+  if (!evt.detail && enterTarget === target) return true;
+  return lastEnterOn === target && Date.now() - lastEnterAt < DUPLICATE_CLICK_MS;
 }
 
 function resetEnterActivation() {
   enterPressed = false;
   enterTarget = null;
+  // A pointer press (mousedown) is a new gesture, not the echo of an OK press.
+  lastEnterOn = null;
 }
 
 function langName(code: string): string {
@@ -165,6 +180,7 @@ function render() {
   voiceBtn.textContent = voiceText();
   if (ccBtn) ccBtn.classList.toggle('ytaf-vot-seg--on', configRead('votSubtitles') !== 'off');
   for (const { row, valueEl } of menuRows) valueEl.textContent = row.value();
+  window.dispatchEvent(new Event(TRANSLATION_STATE_EVENT));
 }
 
 function setVisible(next: boolean, takeFocus = false) {
@@ -173,6 +189,7 @@ function setVisible(next: boolean, takeFocus = false) {
   visible = next;
   root.style.display = next ? 'block' : 'none';
   if (!next) {
+    pointerOver = null;
     setMenuOpen(false);
     if (focused) {
       focused = false;
@@ -270,6 +287,34 @@ async function toggleTranslation() {
   }
 }
 
+/**
+ * The switch shows what happens to this video: a translation running or
+ * starting. After an error, a stop or a video already in the target language it
+ * is off, even though new videos may still be translated, and pressing it
+ * translates this video.
+ */
+function isTranslationOn(): boolean {
+  return isBusy() || startPending;
+}
+
+/**
+ * The quick switch (and the bar's main button): on translates this video and
+ * the following ones, off stops the current translation and keeps new videos
+ * untranslated.
+ */
+function toggleTranslationOnOff() {
+  configWrite('enableVot', !isTranslationOn());
+  void toggleTranslation();
+  render();
+}
+
+function openAppSettings() {
+  setVisible(false);
+  (
+    window as Window & { ytaf_showOptionsPanel?: (show: boolean) => void }
+  ).ytaf_showOptionsPanel?.(true);
+}
+
 function toggleVoice() {
   if (!livelyAvailable()) return;
   configWrite('votLivelyVoice', !configRead('votLivelyVoice'));
@@ -318,10 +363,10 @@ function buildMenuRows(): MenuRow[] {
       change: (step) => stepVolume('votOriginalVolume', step, setOriginalVolumeReduction)
     },
     {
-      label: 'Переводить автоматически',
-      value: () => (configRead('enableVot') ? 'Вкл' : 'Выкл'),
-      change: () => configWrite('enableVot', !configRead('enableVot')),
-      activate: () => configWrite('enableVot', !configRead('enableVot'))
+      label: 'Перевод',
+      value: () => (isTranslationOn() ? 'Вкл' : 'Выкл'),
+      change: () => toggleTranslationOnOff(),
+      activate: () => toggleTranslationOnOff()
     }
   ];
   if (isAuthServerConfigured()) {
@@ -331,6 +376,13 @@ function buildMenuRows(): MenuRow[] {
       activate: () => void runQrLogin(render)
     });
   }
+  // The player no longer has a button for the app settings, and the Magic
+  // Remote may have no colour keys: keep them reachable from this menu.
+  rows.push({
+    label: 'Настройки приложения',
+    value: () => 'Открыть',
+    activate: openAppSettings
+  });
   return rows;
 }
 
@@ -347,6 +399,8 @@ function onKey(evt: KeyboardEvent) {
     if (evt.repeat || enterPressed) return;
     enterPressed = true;
     enterTarget = document.activeElement as HTMLElement | null;
+    lastEnterOn = enterTarget;
+    lastEnterAt = Date.now();
   }
 
   if (menuOpen && menu?.contains(document.activeElement)) {
@@ -354,6 +408,7 @@ function onKey(evt: KeyboardEvent) {
     if (code === KEY_UP && menuIndex === 0) {
       setMenuOpen(false);
     } else if (code === KEY_DOWN && menuIndex === menuRows.length - 1) {
+      pointerOver = null;
       releaseMenuFocus(true);
     } else if (code === KEY_UP || code === KEY_DOWN) {
       menuIndex = Math.min(menuRows.length - 1, menuIndex + (code === KEY_DOWN ? 1 : -1));
@@ -393,14 +448,61 @@ function onStatus(status: VotTranslationStatus, message?: string) {
   render();
 }
 
+function ancestorIn(node: Node | null, within: Node | null, className: string): HTMLElement | null {
+  for (let n = node; n && n !== within; n = n.parentNode) {
+    if ((n as HTMLElement).classList?.contains(className)) return n as HTMLElement;
+  }
+  return null;
+}
+
+/** The row or button under the cursor (the menu or bar itself between them). */
+function hoverItem(target: Node | null): Node | null {
+  if (!target) return null;
+  if (menu && menu.contains(target)) return ancestorIn(target, menu, 'ytaf-vot-row') ?? menu;
+  if (bar && bar.contains(target)) return ancestorIn(target, bar, 'ytaf-vot-seg') ?? bar;
+  return null;
+}
+
+/** The cursor moved over the panel: a new item under it takes the input. */
+function pointerAt(target: HTMLElement) {
+  const changed = hoverItem(target) !== hoverItem(pointerOver);
+  pointerOver = target;
+  // A hand-held cursor jitters: only moving to another item reselects, so the
+  // wheel and arrows are not pulled back to the row under a resting cursor.
+  if (changed || !focused || !root?.contains(document.activeElement)) hoverAt(target);
+}
+
+/**
+ * Gives the panel the input for what is under the Magic Remote cursor: the
+ * hovered row or button gets focus. Returns false when the target is not a
+ * visible part of the panel.
+ */
+function hoverAt(target: Node | null): boolean {
+  if (!root || !visible || qrOverlay || !target || !root.contains(target)) return false;
+  if (menu && menu.contains(target)) {
+    if (!menuOpen) return false;
+    const rowEl = ancestorIn(target, menu, 'ytaf-vot-row');
+    const index = rowEl ? menuRows.findIndex(({ el }) => el === rowEl) : -1;
+    if (!focused) setVisible(true, true);
+    if (index >= 0) menuIndex = index;
+    if (index >= 0 || !menu.contains(document.activeElement)) focusMenuRow();
+    return true;
+  }
+  const seg = ancestorIn(target, bar, 'ytaf-vot-seg');
+  if (!focused) setVisible(true, true);
+  if (seg && document.activeElement !== seg) {
+    menuRows.forEach(({ el }) => el.classList.remove('ytaf-vot-row--focused'));
+    seg.focus();
+  } else if (!seg && !root.contains(document.activeElement)) {
+    mainBtn?.focus();
+  }
+  return true;
+}
+
 function createSegment(className: string, onClick: () => void): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = `ytaf-vot-seg ${className}`;
-  btn.addEventListener('mouseenter', () => {
-    if (!focused) setVisible(true, true);
-    menuRows.forEach(({ el }) => el.classList.remove('ytaf-vot-row--focused'));
-    btn.focus();
-  });
+  btn.addEventListener('mouseenter', () => pointerAt(btn));
   btn.addEventListener('click', (evt) => {
     evt.preventDefault();
     evt.stopPropagation();
@@ -420,7 +522,7 @@ function createUi(): HTMLDivElement {
   bar = document.createElement('div');
   bar.className = 'ytaf-vot-bar ytaf-vot-bar--idle';
 
-  mainBtn = createSegment('ytaf-vot-seg--main', () => void toggleTranslation());
+  mainBtn = createSegment('ytaf-vot-seg--main', toggleTranslationOnOff);
   const icon = document.createElement('span');
   icon.className = 'ytaf-vot-icon';
   icon.textContent = '文A';
@@ -434,7 +536,13 @@ function createUi(): HTMLDivElement {
   menuBtn = createSegment('ytaf-vot-seg--menu', () => setMenuOpen(!menuOpen));
   menuBtn.textContent = '⋮';
   closeBtn = createSegment('ytaf-vot-seg--close', () => setVisible(false));
-  closeBtn.textContent = '×';
+  // Cobalt neither centres a text glyph in a flex <button> nor sizes an <img>
+  // (shimmed as a background block) positioned inside one. Paint the cross as
+  // the button's own background; inline longhands survive the :focus shorthand.
+  closeBtn.style.backgroundImage = `url("${closeSign}")`;
+  closeBtn.style.backgroundSize = '3vh 3vh';
+  closeBtn.style.backgroundPosition = 'center';
+  closeBtn.style.backgroundRepeat = 'no-repeat';
   closeBtn.title = 'Закрыть меню перевода';
   closeBtn.setAttribute('aria-label', 'Закрыть меню перевода');
 
@@ -468,7 +576,7 @@ function createUi(): HTMLDivElement {
       menuIndex = index;
       focusMenuRow();
     };
-    el.addEventListener('mouseenter', selectRow);
+    el.addEventListener('mouseenter', () => pointerAt(el));
     el.addEventListener('click', (evt) => {
       evt.preventDefault();
       evt.stopPropagation();
@@ -485,7 +593,17 @@ function createUi(): HTMLDivElement {
   window.addEventListener(
     'keydown',
     (evt) => {
-      if (focused && !qrOverlay) {
+      if (qrOverlay) return;
+      // The cursor is over the panel: its keys belong here even if the cursor
+      // hid on the key press or YouTube moved focus behind the panel.
+      if (
+        pointerOver &&
+        ((focused && container.contains(document.activeElement)) || hoverAt(pointerOver))
+      ) {
+        onKey(evt);
+        return;
+      }
+      if (focused) {
         if (!container.contains(document.activeElement)) releaseMenuFocus();
         else onKey(evt);
       }
@@ -502,18 +620,48 @@ function createUi(): HTMLDivElement {
   window.addEventListener('blur', resetEnterActivation);
   document.addEventListener('mousedown', resetEnterActivation, true);
   const releaseForPointer = (evt: MouseEvent) => {
-    if (!focused || qrOverlay) return;
+    if (qrOverlay) return;
     const target = evt.target as HTMLElement | null;
-    if (target && (bar?.contains(target) || menu?.contains(target))) return;
+    if (target && (bar?.contains(target) || menu?.contains(target))) {
+      pointerAt(target);
+      return;
+    }
+    // Hiding the cursor (an arrow key press) can report a move to the page
+    // itself. Only a move onto a real element of YouTube leaves the panel.
+    if (!target || target === document.documentElement || target === document.body) return;
+    pointerOver = null;
+    if (!focused) return;
     releaseMenuFocus();
     // Some Magic Remote versions send OK as Enter to the focused element.
     // Give that focus to the native control under the pointer, when available.
     const native = target?.closest?.('button, [tabindex], [role="button"]') as HTMLElement | null;
     if (native && !container.contains(native)) native.focus();
   };
-  document.addEventListener('mousemove', releaseForPointer, true);
-  document.addEventListener('mousedown', releaseForPointer, true);
-  container.addEventListener('mouseleave', () => releaseMenuFocus());
+  // Cobalt may not deliver mouseenter/mouseleave for this overlay: every pointer
+  // move or over event is hit-tested instead. Leaving is not taken from
+  // mouseleave, which also fires when the Magic Remote hides its cursor.
+  for (const type of ['mousemove', 'mouseover', 'pointermove', 'pointerover', 'mousedown', 'pointerdown']) {
+    document.addEventListener(type, releaseForPointer as EventListener, true);
+  }
+  const onWheel = (evt: Event) => {
+    const target = evt.target as Node | null;
+    const over = (target && container.contains(target)) || !!pointerOver;
+    if (!visible || qrOverlay || !over) return;
+    // The wheel over the panel scrolls its menu, never YouTube behind it.
+    evt.preventDefault();
+    evt.stopImmediatePropagation();
+    const wheel = evt as WheelEvent & { wheelDelta?: number };
+    const delta = wheel.deltaY || -(wheel.wheelDelta || 0);
+    const now = Date.now();
+    if (!delta || !menuOpen || now - lastWheelAt < WHEEL_STEP_MS) return;
+    lastWheelAt = now;
+    if (!focused) setVisible(true, true);
+    menuIndex = Math.max(0, Math.min(menuRows.length - 1, menuIndex + (delta > 0 ? 1 : -1)));
+    focusMenuRow();
+    render();
+  };
+  window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+  window.addEventListener('mousewheel', onWheel, { capture: true, passive: false });
   container.addEventListener('focusout', (evt) => {
     if (!focused || qrOverlay) return;
     const to = evt.relatedTarget as Node | null;
@@ -651,7 +799,10 @@ export function initVotPanel() {
   root = createUi();
   document.body.appendChild(root);
   render();
-  installTranslationButton(() => {
-    if (showVotPanel() === 'opened') setMenuOpen(true);
-  });
+  installTranslationButton(
+    () => {
+      if (showVotPanel() === 'opened') setMenuOpen(true);
+    },
+    { isOn: isTranslationOn, toggle: toggleTranslationOnOff }
+  );
 }
