@@ -83,11 +83,10 @@ npm test                # юнит-тесты логики синхрониза�
 На ТВ с Homebrew Channel: Settings → Add repository →
 
 ```
-https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/vot-mod/repo.json
+https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/vot-mod/repo.json
 ```
 
-или короткая ссылка `https://tinyurl.com/ytvot-tv`. После этого YouTube VOT появится
-в каталоге Homebrew Channel, а новые версии будут предлагаться как обновление.
+После этого YouTube VOT появится в каталоге Homebrew Channel, а новые версии будут предлагаться как обновление.
 Перед установкой удалите другие YouTube-приложения: все они делят хранилище
 youtube.com, и удаление любого из них стирает вход в аккаунт и настройки.
 
@@ -104,6 +103,22 @@ youtube.com, и удаление любого из них стирает вхо�
 тесты и проверку типов `vot-mod`, опубликует GitHub Release `v<версия>` и
 закоммитит `repo.json` с хешем этой сборки. Push без смены версии релиз не
 создаёт. Локальная сборка `repo.json` не трогает.
+
+Пакет `youtube.vot.cobalt` собирается отдельно, до коммита с новой версией: скрипт берёт
+опубликованный пакет 101.5.2 и меняет в нём юзерскрипт, патч громкости, иконки и версию, а
+хеш и размер пишет в `vot-mod/cobalt-packages.json` (в `repo.json` попадают только пакеты
+текущей версии). Готовый файл приложить к релизу.
+
+```bash
+node vot-mod/patch.cjs --patch-only && npm run build
+python3 cobalt-port/repack-ipk.py <youtube.vot.cobalt_101.5.2_arm.ipk> dist/release
+gh release upload v<версия> dist/release/youtube.vot.cobalt_<версия+100>_arm.ipk
+```
+
+Если Actions в форке не включены, те же шаги выполняются локально, обязательно в чистом
+клоне: `ares-package` упаковывает всю папку `dist/` со всем, что в ней лежит.
+`GITHUB_ACTIONS=1 node vot-mod/patch.cjs` собирает `.ipk` и пишет `repo.json`, затем
+`gh release create` и коммит `repo.json` в `main`.
 
 ## Деплой на ТВ
 

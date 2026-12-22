@@ -1,21 +1,13 @@
 {
-  "version": "1.5.2",
+  "version": "1.6.0",
   "packages": [
-    {
-      "id": "youtube.leanback.v4.cobalt",
-      "title": "YouTube VOT Cobalt",
-      "description": "Те же функции, что в YouTube VOT, на движке Cobalt официального YouTube для телевизоров: меню и прокрутка работают быстрее. Устанавливается вместо стандартной версии. Для webOS 4 и новее.",
-      "file": "youtube.leanback.v4_101.5.2_arm.ipk",
-      "sha256": "4d5828cd6786c9db3f0fef669234e997611adf45850bd7221c1515bffc3e8582",
-      "size": 14280118
-    },
     {
       "id": "youtube.vot.cobalt",
       "title": "YouTube VOT Cobalt (отдельно)",
       "description": "Cobalt-версия YouTube VOT отдельным приложением со своей иконкой рядом со стандартной. Вход в аккаунты YouTube и Яндекса в ней свой. Для webOS 4 и новее.",
-      "file": "youtube.vot.cobalt_101.5.2_arm.ipk",
-      "sha256": "aa28620a6da7ed1f88e56dda54e8d491f4f2301388aaec2daf5259990804ae35",
-      "size": 14280112
+      "file": "youtube.vot.cobalt_101.6.0_arm.ipk",
+      "sha256": "b731909082649a5a5883630cefc118a9f7e544d7eb618817470023582cd30a20",
+      "size": 14307266
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "youtube-webos-vot-mod",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "Voice Over Translation mod for youtube-webos (foxi69)",
   "license": "GPL-3.0-only",
   "type": "module",

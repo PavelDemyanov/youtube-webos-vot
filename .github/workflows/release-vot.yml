@@ -56,7 +56,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' vot-mod/project/CHANGELOG.md > notes.md
-          printf '\nHomebrew Channel: https://tinyurl.com/ytvot-tv\n' >> notes.md
+          printf '\nHomebrew Channel: https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/repo.json\n' >> notes.md
           gh release create "v$VERSION" dist/youtube.leanback.v4_*_all.ipk \
             --target "$GITHUB_SHA" --title "YouTube VOT $VERSION" --notes-file notes.md
 

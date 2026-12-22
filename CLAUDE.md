@@ -126,3 +126,9 @@ Push в `main` запускает `.github/workflows/release-vot.yml`. Если 
 нет, он собирает ipk, прогоняет тесты и проверку типов, публикует GitHub Release `v<версия>` и сам коммитит
 `repo.json` в `main`. Для выпуска поднять `version` в `vot-mod/package.json` и добавить раздел `## <версия>` в
 `vot-mod/project/CHANGELOG.md`. Версия приложения = версия мода с мажором +100 (1.5.2 → 101.5.2).
+
+- В форке Actions ни разу не запускались (на 22.12.2026): релиз 1.6.0 выпущен локально теми же шагами, см. «Выпуск
+  новой версии» в `vot-mod/README.md`. Сначала проверить `gh run list`, чтобы не выпустить релиз дважды.
+- Пакет `youtube.vot.cobalt` workflow не собирает: `cobalt-port/repack-ipk.py` из опубликованного пакета 101.5.2 (копия
+  в `dist/tv-ipk-src/`), затем `gh release upload`.
+- Ссылки в `repo.json` строятся из `GITHUB_REPO` в `patch.cjs` — там форк Павла, при слиянии с upstream не потерять.

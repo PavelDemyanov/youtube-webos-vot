@@ -20,7 +20,7 @@ const APP_ID = 'youtube.leanback.v4';
 const APP_TITLE = 'YouTube VOT';
 const MOD_VERSION = require('./package.json').version;
 const APP_VERSION = MOD_VERSION.replace(/^\d+/, (major) => String(Number(major) + 100));
-const GITHUB_REPO = 'DjVreditel/youtube-webos-vot';
+const GITHUB_REPO = 'PavelDemyanov/youtube-webos-vot';
 const APP_VENDOR = 'DjVreditel';
 const PROJECT_DOCS = path.join(__dirname, 'project');
 
