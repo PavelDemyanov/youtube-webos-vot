@@ -107,7 +107,7 @@ youtube.com, и удаление любого из них стирает вхо�
 Пакет `youtube.vot.cobalt` собирается отдельно, до коммита с новой версией: скрипт берёт
 опубликованный пакет 101.5.2 и меняет в нём юзерскрипт, патч громкости, иконки и версию, а
 хеш и размер пишет в `vot-mod/cobalt-packages.json` (в `repo.json` попадают только пакеты
-текущей версии). Готовый файл приложить к релизу.
+текущей версии). Готовый файл приложить к релизу сразу, как workflow его создаст.
 
 ```bash
 node vot-mod/patch.cjs --patch-only && npm run build
@@ -115,7 +115,7 @@ python3 cobalt-port/repack-ipk.py <youtube.vot.cobalt_101.5.2_arm.ipk> dist/rele
 gh release upload v<версия> dist/release/youtube.vot.cobalt_<версия+100>_arm.ipk
 ```
 
-Если Actions в форке не включены, те же шаги выполняются локально, обязательно в чистом
+Если Actions недоступны, те же шаги выполняются локально, обязательно в чистом
 клоне: `ares-package` упаковывает всю папку `dist/` со всем, что в ней лежит.
 `GITHUB_ACTIONS=1 node vot-mod/patch.cjs` собирает `.ipk` и пишет `repo.json`, затем
 `gh release create` и коммит `repo.json` в `main`.
