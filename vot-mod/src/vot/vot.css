@@ -287,3 +287,56 @@
   white-space: pre-line;
   pointer-events: none;
 }
+
+/* 2vh digits are about 1.3 cm tall on a 75" screen: readable from 2 m, no larger. */
+.ytaf-vot-progress {
+  display: none;
+  position: fixed;
+  top: 3.5vh;
+  right: 3.5vh;
+  z-index: 1145;
+  box-sizing: border-box;
+  width: 7.6vh;
+  padding: 0.6vh 1.1vh 0.8vh;
+  border-radius: 1vh;
+  background-color: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 2vh;
+  font-weight: 500;
+  line-height: 2.4vh;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease, background-color 0.3s ease-out;
+}
+
+.ytaf-vot-progress-track {
+  height: 0.3vh;
+  margin-top: 0.4vh;
+  border-radius: 0.15vh;
+  background-color: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+}
+
+.ytaf-vot-progress-fill {
+  width: 100%;
+  height: 100%;
+  background-color: #fff;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.3s ease-out;
+}
+
+.ytaf-vot-progress--done {
+  background-color: rgba(24, 140, 60, 0.95);
+}
+
+.ytaf-vot-progress--hidden {
+  opacity: 0;
+}
+
+.ytaf-vot-progress--done.ytaf-vot-progress--hidden {
+  transition: opacity 1.4s ease-in;
+}

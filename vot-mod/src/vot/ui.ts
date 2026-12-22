@@ -14,6 +14,7 @@ import {
   setManuallyStopped
 } from './translation';
 import { getPlayerManager } from './player';
+import { showTranslationProgress } from './progress-badge';
 import {
   isAuthServerConfigured,
   startDeviceAuth,
@@ -445,6 +446,7 @@ function onKey(evt: KeyboardEvent) {
 function onStatus(status: VotTranslationStatus, message?: string) {
   lastStatus = status;
   lastMessage = message ?? '';
+  showTranslationProgress(status, message);
   render();
 }
 

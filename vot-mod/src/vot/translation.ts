@@ -789,7 +789,8 @@ export async function startTranslation(videoId: VideoID, _isRestart = false) {
   abortController = new AbortController();
   const { signal } = abortController;
 
-  setStatus('loading');
+  // A restart after a server failure goes on with the same job and its progress.
+  setStatus('loading', _isRestart ? 'restart' : undefined);
   console.log('[VOT] status set to loading, calling translateVideo');
   const trace = createTranslationTrace(videoId);
   const ownsSession = () => !signal.aborted && abortController?.signal === signal;
@@ -1006,7 +1007,7 @@ export async function startTranslation(videoId: VideoID, _isRestart = false) {
         'of',
         MAX_SERVER_RESTARTS
       );
-      setStatus('loading');
+      setStatus('loading', 'restart');
       await startTranslation(failedId, true);
       return;
     }

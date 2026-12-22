@@ -19,6 +19,7 @@ function boot({ pendingPlayer = false } = {}) {
   let active = false, inProgress = false;
   const calls = { starts: [], stops: 0 };
   const controls = {};
+  const progress = [];
   let resolvePlayer;
   const manager = { currentVideoID: 'test' };
   const playerPromise = pendingPlayer ? new Promise(resolve => { resolvePlayer = resolve; }) : Promise.resolve(manager);
@@ -37,6 +38,7 @@ function boot({ pendingPlayer = false } = {}) {
       stopTranslationManually: async () => { calls.stops++; active = false; inProgress = false; statusCallback('idle'); },
       setStatusCallback: (cb) => { statusCallback = cb; }, setVolumeTranslation() {}, setOriginalVolumeReduction() {} },
     './player': { getPlayerManager: () => playerPromise },
+    './progress-badge': { showTranslationProgress: (...args) => progress.push(args) },
     './auth': { isAuthServerConfigured: () => true, startDeviceAuth: () => { authCalls++; return new Promise(() => {}); } },
     './langs': { SOURCE_LANGS: [['auto', 'Auto'], ['en', 'English']], TARGET_LANGS: [['ru', 'Russian'], ['en', 'English'], ['kk', 'Kazakh']] },
     './subtitles': { SUBTITLE_MODES: [['off', 'Выкл'], ['translated', 'Переведённые']], onSubtitlesStatus() {}, subtitlesStatus: () => '' }
@@ -59,7 +61,8 @@ function boot({ pendingPlayer = false } = {}) {
     keyCode: code, bubbles: true, cancelable: true
   }));
   const key = code => { keydown(code); keyup(code); };
-  return { win, config, rows, selected, key, keydown, keyup, errors, calls, controls, api: win.exports,
+  return { win, config, rows, selected, key, keydown, keyup, errors, calls, controls, progress, api: win.exports,
+    status: (...args) => statusCallback(...args),
     setActive: value => { active = value; statusCallback(value ? 'playing' : 'idle'); },
     resolvePlayer: () => resolvePlayer(manager),
     playing: () => statusCallback('playing'), authCalls: () => authCalls,
@@ -392,5 +395,15 @@ test('the wheel over the menu moves its selection and never reaches YouTube', as
   wheel(-100);
   assert.equal(b.selected(), 1);
   assert.equal(leaked, 0);
+  b.close();
+});
+
+test('every engine status reaches the progress badge while the panel stays closed', () => {
+  const b = boot();
+  b.status('loading');
+  b.status('waiting', 'download 40%');
+  b.status('playing');
+  assert.deepEqual(b.progress, [['loading', undefined], ['waiting', 'download 40%'], ['playing', undefined]]);
+  assert.equal(b.win.document.querySelector('.ytaf-vot-root')?.style.display ?? 'none', 'none');
   b.close();
 });
