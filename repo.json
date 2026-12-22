@@ -1,71 +1,50 @@
 {
   "paging": {
     "page": 1,
-    "count": 3,
+    "count": 2,
     "maxPage": 1,
-    "itemsTotal": 3
+    "itemsTotal": 2
   },
   "packages": [
     {
       "id": "youtube.leanback.v4",
       "title": "YouTube VOT",
       "description": "Стандартная версия: закадровый перевод и субтитры Яндекса, YouTube без рекламы, SponsorBlock, настройка кнопок пульта.",
-      "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
+      "iconUri": "https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/assets/icon.png",
       "manifest": {
         "id": "youtube.leanback.v4",
-        "version": "101.5.2",
+        "version": "101.6.0",
         "type": "web",
         "title": "YouTube VOT",
         "appDescription": "Стандартная версия: закадровый перевод и субтитры Яндекса, YouTube без рекламы, SponsorBlock, настройка кнопок пульта.",
-        "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
-        "sourceUrl": "https://github.com/DjVreditel/youtube-webos-vot",
+        "iconUri": "https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/assets/icon.png",
+        "sourceUrl": "https://github.com/PavelDemyanov/youtube-webos-vot",
         "rootRequired": false,
-        "ipkUrl": "https://github.com/DjVreditel/youtube-webos-vot/releases/download/v1.5.2/youtube.leanback.v4_101.5.2_all.ipk",
+        "ipkUrl": "https://github.com/PavelDemyanov/youtube-webos-vot/releases/download/v1.6.0/youtube.leanback.v4_101.6.0_all.ipk",
         "ipkHash": {
-          "sha256": "828b0e89cc7136041f6c6dc8d117e0c7ed3f1e6e70a4900c9f01f8b9abaa27b6"
+          "sha256": "291ec37f1d425e90964fb78846a324ca65e5adeddd073d38e9cd6167c35aa797"
         }
-      }
-    },
-    {
-      "id": "youtube.leanback.v4.cobalt",
-      "title": "YouTube VOT Cobalt",
-      "description": "Те же функции, что в YouTube VOT, на движке Cobalt официального YouTube для телевизоров: меню и прокрутка работают быстрее. Устанавливается вместо стандартной версии. Для webOS 4 и новее.",
-      "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
-      "manifest": {
-        "id": "youtube.leanback.v4.cobalt",
-        "version": "101.5.2",
-        "type": "native",
-        "title": "YouTube VOT Cobalt",
-        "appDescription": "Те же функции, что в YouTube VOT, на движке Cobalt официального YouTube для телевизоров: меню и прокрутка работают быстрее. Устанавливается вместо стандартной версии. Для webOS 4 и новее.",
-        "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
-        "sourceUrl": "https://github.com/DjVreditel/youtube-webos-vot",
-        "rootRequired": false,
-        "ipkUrl": "https://github.com/DjVreditel/youtube-webos-vot/releases/download/v1.5.2/youtube.leanback.v4_101.5.2_arm.ipk",
-        "ipkHash": {
-          "sha256": "4d5828cd6786c9db3f0fef669234e997611adf45850bd7221c1515bffc3e8582"
-        },
-        "ipkSize": 14280118
       }
     },
     {
       "id": "youtube.vot.cobalt",
       "title": "YouTube VOT Cobalt (отдельно)",
       "description": "Cobalt-версия YouTube VOT отдельным приложением со своей иконкой рядом со стандартной. Вход в аккаунты YouTube и Яндекса в ней свой. Для webOS 4 и новее.",
-      "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
+      "iconUri": "https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/assets/icon.png",
       "manifest": {
         "id": "youtube.vot.cobalt",
-        "version": "101.5.2",
+        "version": "101.6.0",
         "type": "native",
         "title": "YouTube VOT Cobalt (отдельно)",
         "appDescription": "Cobalt-версия YouTube VOT отдельным приложением со своей иконкой рядом со стандартной. Вход в аккаунты YouTube и Яндекса в ней свой. Для webOS 4 и новее.",
-        "iconUri": "https://raw.githubusercontent.com/DjVreditel/youtube-webos-vot/main/assets/icon.png",
-        "sourceUrl": "https://github.com/DjVreditel/youtube-webos-vot",
+        "iconUri": "https://raw.githubusercontent.com/PavelDemyanov/youtube-webos-vot/main/assets/icon.png",
+        "sourceUrl": "https://github.com/PavelDemyanov/youtube-webos-vot",
         "rootRequired": false,
-        "ipkUrl": "https://github.com/DjVreditel/youtube-webos-vot/releases/download/v1.5.2/youtube.vot.cobalt_101.5.2_arm.ipk",
+        "ipkUrl": "https://github.com/PavelDemyanov/youtube-webos-vot/releases/download/v1.6.0/youtube.vot.cobalt_101.6.0_arm.ipk",
         "ipkHash": {
-          "sha256": "aa28620a6da7ed1f88e56dda54e8d491f4f2301388aaec2daf5259990804ae35"
+          "sha256": "b731909082649a5a5883630cefc118a9f7e544d7eb618817470023582cd30a20"
         },
-        "ipkSize": 14280112
+        "ipkSize": 14307266
       }
     }
   ]
